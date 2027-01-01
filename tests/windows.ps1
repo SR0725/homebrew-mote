@@ -162,6 +162,16 @@ switch ($Way) {
     Expand-Archive older\Mote-windows-test-1.zip older\game
     Play (Get-ChildItem older\game -Recurse -Filter Mote.exe)[0].FullName @('new', 'load') $layout.oldStreet
   }
+  'residents' {
+    # 測試版自己飛到居民面前，從四個高度拍照。照片要用眼睛核對
+    Expand-Archive "$Files\Mote-diag.zip" diag; $exe = (Get-ChildItem diag -Recurse -Filter Mote.exe)[0].FullName
+    $env:MOTE_QA_ARRIVAL = 'residents'; $env:MOTE_QA_HOME = "$Shots\qa"; New-Item -ItemType Directory -Force $env:MOTE_QA_HOME | Out-Null
+    $log = "$Shots\$Way.log"
+    $p = Start-Process $exe -ArgumentList '-screen-fullscreen', '0', '-screen-width', '800', '-screen-height', '500', '-logFile', "`"$log`"" -PassThru
+    if (-not $p.WaitForExit(1200000)) { $p.Kill(); Write-Host '  超過 20 分鐘' }
+    Select-String -Path $log -Pattern 'MOTE_(FLOW|RESIDENTS|CROWD)|Exception|Crash|Direct3D' | ForEach-Object { $_.Line.Substring(0, [Math]::Min(600, $_.Line.Length)) } | Write-Host
+    Check (Select-String -Path $log -Pattern 'MOTE_FLOW_PASS' -Quiet) '流程走完'
+  }
   'probe' {
     # 診斷版：同一顆星球分別用兩種傳整數的方法、兩種繪圖介面看一次
     Expand-Archive "$Files\Mote-diag.zip" diag; $exe = (Get-ChildItem diag -Recurse -Filter Mote.exe)[0].FullName
