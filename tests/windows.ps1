@@ -50,11 +50,10 @@ function Hold($p, [byte]$key, $ms) {
   [Win]::SetCursorPos([int]($a.X + $a.W / 2), [int]($a.Y + $a.H / 2)) | Out-Null; Start-Sleep -Milliseconds 300
   [Win]::keybd_event($key, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds $ms; [Win]::keybd_event($key, 0, 2, [UIntPtr]::Zero); Start-Sleep 1
 }
-# 跟著一個居民，拍中景和近景。人看不看得到要用眼睛核對，程序活著不算數
+# 讀檔後鏡頭會跟著上次那個居民，拍中景和近景；舊版要先點「看別人」「去找他」。人看不看得到要用眼睛核對，程序活著不算數
 function Street($p, $round, $clicks) {
   $n = 0; foreach ($c in $clicks) { Press $p $c[0] $c[1]; Start-Sleep 12; $n++; Shoot $p "$round-4-street-click$n" }
   Shoot $p "$round-4-street-middle"
-  if (-not $clicks) { Hold $p 0x46 80; Start-Sleep 4 } # F：跟著選到的人
   Hold $p 0xBB 1500; Start-Sleep 8; Shoot $p "$round-5-street-near"
   Hold $p 0xBB 1500; Start-Sleep 8; Shoot $p "$round-6-street-nearer"
 }
@@ -67,23 +66,23 @@ function Wait-Until($seconds, $what, $test) {
 }
 function Stop-Game($p) { $p.CloseMainWindow() | Out-Null; if (-not $p.WaitForExit(40000)) { $p.Kill(); throw '沒通過：關閉視窗後 40 秒還沒離開' } ; Check $true '關閉視窗後正常離開' }
 $layout = Get-Content (Join-Path $PSScriptRoot 'clicks.json') -Raw | ConvertFrom-Json
-function Play($exe, $rounds = @('new', 'load'), $street = @()) {
+function Play($exe, $rounds = @('new', 'load'), $street = @(), $extra = @(), $tag = '') {
   Write-Host "`n啟動 $exe"
   $folder = Split-Path $exe
   foreach ($round in $rounds) {
-    $log = "$Shots\$Way-$round.log"
+    $name = $round; $round = "$round$tag"; $log = "$Shots\$Way-$round.log"
     $before = Worlds
-    $p = Start-Process $exe -ArgumentList '-screen-fullscreen', '0', '-screen-width', '1000', '-screen-height', '620', '-logFile', "`"$log`"" -PassThru
+    $p = Start-Process $exe -ArgumentList (@('-screen-fullscreen', '0', '-screen-width', '1000', '-screen-height', '620', '-logFile', "`"$log`"") + $extra) -PassThru
     try {
       Wait-Until 120 '遊戲視窗出現' { $p.Refresh(); if ($p.HasExited) { throw "遊戲自己關掉了，代碼 $($p.ExitCode)" }; $p.MainWindowHandle -ne 0 }
       [Win]::MoveWindow($p.MainWindowHandle, 0, 0, 1016, 659, $true) | Out-Null
       Start-Sleep 15; Shoot $p "$round-1-menu"
       $n = 0
-      foreach ($c in $layout.$round) { Press $p $c[0] $c[1]; Start-Sleep 2; $n++; Shoot $p "$round-2-click$n" }
+      foreach ($c in $layout.$name) { Press $p $c[0] $c[1]; Start-Sleep 2; $n++; Shoot $p "$round-2-click$n" }
       Wait-Until 180 '模擬程序活著' { Engine $folder }
-      if ($round -eq 'new') { Wait-Until 240 '存檔寫出來' { (Worlds).Count -gt $before.Count } }
+      if ($name -eq 'new') { Wait-Until 240 '存檔寫出來' { (Worlds).Count -gt $before.Count } }
       Start-Sleep 25; Shoot $p "$round-3-world"
-      if ($round -eq $rounds[-1]) { Street $p $round $street }
+      if ($name -eq 'load') { Street $p $round $street }
       Check ((Engine $folder) -and -not $p.HasExited) '過了一陣子，遊戲和模擬程序都還活著'
       $stamp = (Worlds | Measure-Object LastWriteTimeUtc -Maximum).Maximum
       Stop-Game $p
@@ -153,7 +152,7 @@ switch ($Way) {
     # 先用測試版開一顆星球，再換成這一版讀它
     gh release download windows-test-1 -R SR0725/homebrew-mote -D older
     Expand-Archive older\Mote-windows-test-1.zip older\game; $old = (Get-ChildItem older\game -Recurse -Filter Mote.exe)[0].FullName
-    Play $old @('new') $layout.oldStreet; $worlds = (Worlds).Name; $pop = (Worlds).Length
+    Play $old @('new'); $worlds = (Worlds).Name; $pop = (Worlds).Length
     Expand-Archive "$Files\$zip" newer; Play (Resolve-Path newer\Mote\Mote.exe).Path @('load')
     Check (-not (Compare-Object $worlds (Worlds).Name)) '新版讀的是同一顆星球，沒有另開新的'
   }
@@ -162,6 +161,15 @@ switch ($Way) {
     gh release download windows-test-1 -R SR0725/homebrew-mote -D older
     Expand-Archive older\Mote-windows-test-1.zip older\game
     Play (Get-ChildItem older\game -Recurse -Filter Mote.exe)[0].FullName @('new', 'load') $layout.oldStreet
+  }
+  'probe' {
+    # 診斷版：同一顆星球分別用兩種傳整數的方法、兩種繪圖介面看一次
+    Expand-Archive "$Files\Mote-diag.zip" diag; $exe = (Get-ChildItem diag -Recurse -Filter Mote.exe)[0].FullName
+    Play $exe @('new') @() @('-crowd-probe')
+    Copy-Item $saves "$Shots\saves" -Recurse
+    foreach ($one in @(@('-float', '-crowd-probe'), @('-integer', '-crowd-probe', '-crowd-integer'), @('-clean', '-crowd-integer'), @('-dx12', '-crowd-probe', '-crowd-integer', '-force-d3d12'))) {
+      try { Play $exe @('load') @() $one[1..9] $one[0] } catch { Write-Host "  失敗  $($one[0]) $_" }
+    }
   }
   'scoop' {
     Invoke-RestMethod https://get.scoop.sh -OutFile "$env:TEMP\scoop.ps1"; & "$env:TEMP\scoop.ps1" -RunAsAdmin
