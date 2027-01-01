@@ -83,7 +83,7 @@ function Play($exe, $rounds = @('new', 'load'), $street = @()) {
       Wait-Until 180 '模擬程序活著' { Engine $folder }
       if ($round -eq 'new') { Wait-Until 240 '存檔寫出來' { (Worlds).Count -gt $before.Count } }
       Start-Sleep 25; Shoot $p "$round-3-world"
-      Street $p $round $street
+      if ($round -eq $rounds[-1]) { Street $p $round $street }
       Check ((Engine $folder) -and -not $p.HasExited) '過了一陣子，遊戲和模擬程序都還活著'
       $stamp = (Worlds | Measure-Object LastWriteTimeUtc -Maximum).Maximum
       Stop-Game $p
@@ -161,7 +161,7 @@ switch ($Way) {
     # 只看 windows-test-1 的街上人物
     gh release download windows-test-1 -R SR0725/homebrew-mote -D older
     Expand-Archive older\Mote-windows-test-1.zip older\game
-    Play (Get-ChildItem older\game -Recurse -Filter Mote.exe)[0].FullName @('new') $layout.oldStreet
+    Play (Get-ChildItem older\game -Recurse -Filter Mote.exe)[0].FullName @('new', 'load') $layout.oldStreet
   }
   'scoop' {
     Invoke-RestMethod https://get.scoop.sh -OutFile "$env:TEMP\scoop.ps1"; & "$env:TEMP\scoop.ps1" -RunAsAdmin
