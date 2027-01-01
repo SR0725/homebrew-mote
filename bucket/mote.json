@@ -1,0 +1,21 @@
+{
+    "version": "0.2.1",
+    "description": "塵世 Mote：看一顆小星球上的人生活、建國與打仗",
+    "homepage": "https://mote.ray-realms.com/",
+    "license": "Proprietary",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/SR0725/homebrew-mote/releases/download/v0.2.1/Mote-0.2.1-windows-x64.zip",
+            "hash": "75e7a1802fec09e59c1afd6b739115686ceadf2119aba4d0eed2451af1d0359d",
+            "extract_dir": "Mote"
+        }
+    },
+    "shortcuts": [["Mote.exe", "Mote"]],
+    "checkver": { "url": "https://mote.ray-realms.com/release.json", "jsonpath": "$.version" },
+    "autoupdate": {
+        "architecture": {
+            "64bit": { "url": "https://github.com/SR0725/homebrew-mote/releases/download/v$version/Mote-$version-windows-x64.zip" }
+        }
+    },
+    "notes": "存檔放在 %USERPROFILE%\\AppData\\LocalLow\\Ray Realms\\Mote，移除遊戲時會留著。"
+}
