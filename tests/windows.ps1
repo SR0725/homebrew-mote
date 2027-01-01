@@ -1,5 +1,5 @@
 # 在乾淨的 Windows 上真的裝一次、玩一次、拆一次。由 GitHub Actions 呼叫。
-# pwsh tests/windows.ps1 setup|script|zip|scoop|older <檔案夾> <截圖夾>
+# pwsh tests/windows.ps1 setup|script|zip|scoop|older|people <檔案夾> <截圖夾>
 param([string]$Way, [string]$Files, [string]$Shots)
 $ErrorActionPreference = 'Stop'
 $Files = (Resolve-Path $Files).Path; New-Item -ItemType Directory -Force $Shots | Out-Null; $Shots = (Resolve-Path $Shots).Path
@@ -23,6 +23,7 @@ public static class Win {
   [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h,out R r);
   [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h,ref P p);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f,uint x,uint y,uint d,UIntPtr e);
 }
 '@
@@ -44,6 +45,19 @@ function Press($p, [double]$fx, [double]$fy) {
   [Win]::SetCursorPos([int]($a.X + $a.W * $fx), [int]($a.Y + $a.H * $fy)) | Out-Null; Start-Sleep -Milliseconds 500
   [Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 150; [Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 800
 }
+function Hold($p, [byte]$key, $ms) {
+  [Win]::SetForegroundWindow($p.MainWindowHandle) | Out-Null; $a = Area $p
+  [Win]::SetCursorPos([int]($a.X + $a.W / 2), [int]($a.Y + $a.H / 2)) | Out-Null; Start-Sleep -Milliseconds 300
+  [Win]::keybd_event($key, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds $ms; [Win]::keybd_event($key, 0, 2, [UIntPtr]::Zero); Start-Sleep 1
+}
+# 跟著一個居民，拍中景和近景。人看不看得到要用眼睛核對，程序活著不算數
+function Street($p, $round, $clicks) {
+  foreach ($c in $clicks) { Press $p $c[0] $c[1]; Start-Sleep 12 }
+  Shoot $p "$round-4-street-middle"
+  Hold $p 0x46 80; Start-Sleep 4
+  Hold $p 0xBB 1500; Start-Sleep 8; Shoot $p "$round-5-street-near"
+  Hold $p 0xBB 1500; Start-Sleep 8; Shoot $p "$round-6-street-nearer"
+}
 function Engine($folder) { Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($folder, 'OrdinalIgnoreCase') } }
 function Worlds { @(Get-ChildItem $saves -Filter 'planet.mote.gz.*' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^planet\.mote\.gz\.[0-9a-f]{32}$' -and $_.Length -gt 1000 }) }
 function Wait-Until($seconds, $what, $test) {
@@ -53,7 +67,7 @@ function Wait-Until($seconds, $what, $test) {
 }
 function Stop-Game($p) { $p.CloseMainWindow() | Out-Null; if (-not $p.WaitForExit(40000)) { $p.Kill(); throw '沒通過：關閉視窗後 40 秒還沒離開' } ; Check $true '關閉視窗後正常離開' }
 $layout = Get-Content (Join-Path $PSScriptRoot 'clicks.json') -Raw | ConvertFrom-Json
-function Play($exe, $rounds = @('new', 'load')) {
+function Play($exe, $rounds = @('new', 'load'), $street = @()) {
   Write-Host "`n啟動 $exe"
   $folder = Split-Path $exe
   foreach ($round in $rounds) {
@@ -69,6 +83,7 @@ function Play($exe, $rounds = @('new', 'load')) {
       Wait-Until 180 '模擬程序活著' { Engine $folder }
       if ($round -eq 'new') { Wait-Until 240 '存檔寫出來' { (Worlds).Count -gt $before.Count } }
       Start-Sleep 25; Shoot $p "$round-3-world"
+      Street $p $round $street
       Check ((Engine $folder) -and -not $p.HasExited) '過了一陣子，遊戲和模擬程序都還活著'
       $stamp = (Worlds | Measure-Object LastWriteTimeUtc -Maximum).Maximum
       Stop-Game $p
@@ -82,7 +97,7 @@ function Play($exe, $rounds = @('new', 'load')) {
   }
 }
 function Setup($name, $arguments) { $r = Start-Process "$Files\$name" -ArgumentList $arguments -PassThru -Wait; $r.ExitCode }
-$setup = Split-Path $release.files.windows.url -Leaf; $zip = Split-Path $release.files.windowsZip.url -Leaf
+if ($release.files.windows) { $setup = Split-Path $release.files.windows.url -Leaf; $zip = Split-Path $release.files.windowsZip.url -Leaf }
 function Remove-Installed($more) {
   Start-Process "$home1\uninstall.exe" -ArgumentList ("/S $more".Trim()) -Wait
   Wait-Until 90 '解除安裝後遊戲資料夾清空' { -not (Test-Path $home1) }
@@ -138,9 +153,15 @@ switch ($Way) {
     # 先用測試版開一顆星球，再換成這一版讀它
     gh release download windows-test-1 -R SR0725/homebrew-mote -D older
     Expand-Archive older\Mote-windows-test-1.zip older\game; $old = (Get-ChildItem older\game -Recurse -Filter Mote.exe)[0].FullName
-    Play $old @('new'); $worlds = (Worlds).Name; $pop = (Worlds).Length
+    Play $old @('new') $layout.oldStreet; $worlds = (Worlds).Name; $pop = (Worlds).Length
     Expand-Archive "$Files\$zip" newer; Play (Resolve-Path newer\Mote\Mote.exe).Path @('load')
     Check (-not (Compare-Object $worlds (Worlds).Name)) '新版讀的是同一顆星球，沒有另開新的'
+  }
+  'people' {
+    # 只看 windows-test-1 的街上人物
+    gh release download windows-test-1 -R SR0725/homebrew-mote -D older
+    Expand-Archive older\Mote-windows-test-1.zip older\game
+    Play (Get-ChildItem older\game -Recurse -Filter Mote.exe)[0].FullName @('new') $layout.oldStreet
   }
   'scoop' {
     Invoke-RestMethod https://get.scoop.sh -OutFile "$env:TEMP\scoop.ps1"; & "$env:TEMP\scoop.ps1" -RunAsAdmin
