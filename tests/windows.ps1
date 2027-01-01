@@ -57,6 +57,21 @@ function Street($p, $round, $clicks) {
   Shoot $p "$round-4-street-middle"
   Hold $p 0xBB 1500; Start-Sleep 20; Shoot $p "$round-5-street-near"
   Hold $p 0xBB 1500; Start-Sleep 20; Shoot $p "$round-6-street-nearer"
+  # 再按四下快轉走到白天，街上要有人在走動
+  foreach ($i in 1..4) { Press $p 0.95 0.628; Start-Sleep 3 }
+  foreach ($i in 1..5) { Start-Sleep 25; Shoot $p "$round-7-later$i" }
+}
+# 按左下的愛心，系統瀏覽器要真的打開贊助頁。只看網址，不填也不付；網址後面的參數不印
+function Sponsor($p) {
+  Press $p 0.136 0.865
+  $script:link = ''
+  Wait-Until 90 '按贊助後瀏覽器打開' {
+    $line = Get-CimInstance Win32_Process | Where-Object { $_.Name -ne 'Mote.exe' -and $_.CommandLine -match 'https://\S+/api/door/support' } | Select-Object -First 1
+    if ($line) { $script:link = [regex]::Match($line.CommandLine, 'https://[^\s?"]+').Value; $script:browser = $line.Name; $true } else { $false }
+  }
+  Shoot $p 'sponsor'
+  Check ($script:link -eq 'https://mote-beta.ray-realms.com/api/door/support') "$($script:browser) 開的是 $($script:link)"
+  Get-Process ($script:browser -replace '\.exe$') -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 function Engine($folder) { Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($folder, 'OrdinalIgnoreCase') } }
 function Worlds { @(Get-ChildItem $saves -Filter 'planet.mote.gz.*' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^planet\.mote\.gz\.[0-9a-f]{32}$' -and $_.Length -gt 1000 }) }
@@ -83,7 +98,7 @@ function Play($exe, $rounds = @('new', 'load'), $street = $layout.street, $extra
       Wait-Until 180 '模擬程序活著' { Engine $folder }
       if ($name -eq 'new') { Wait-Until 240 '存檔寫出來' { (Worlds).Count -gt $before.Count } }
       Start-Sleep 25; Shoot $p "$round-3-world"
-      if ($name -eq 'load') { Street $p $round $street }
+      if ($name -eq 'load') { Street $p $round $street; if ($Way -eq 'zip') { Sponsor $p } }
       Check ((Engine $folder) -and -not $p.HasExited) '過了一陣子，遊戲和模擬程序都還活著'
       $stamp = (Worlds | Measure-Object LastWriteTimeUtc -Maximum).Maximum
       Stop-Game $p
@@ -163,19 +178,29 @@ switch ($Way) {
     Expand-Archive older\Mote-windows-test-1.zip older\game
     Play (Get-ChildItem older\game -Recurse -Filter Mote.exe)[0].FullName @('new', 'load') $layout.oldStreet
   }
-  { $_ -in 'residents', 'faces', 'same', 'samefull', 'samenew' } {
+  { $_ -in 'residents', 'faces', 'same', 'samefull', 'samenew', 'winparts' } {
     # 測試版自己飛到居民面前，從五個高度拍照。faces 用高畫質，走近會換成精細的臉。照片要用眼睛核對
     gh release download diag -R SR0725/homebrew-mote -p Mote-diag.zip -D tester
     Expand-Archive tester\Mote-diag.zip diag; $exe = (Get-ChildItem diag -Recurse -Filter Mote.exe)[0].FullName
     $env:MOTE_QA_ARRIVAL = 'residents'; if ($Way -in 'faces', 'samefull') { $env:MOTE_QA_TIER = '2' }; $env:MOTE_QA_HOME = "$Shots\qa"; New-Item -ItemType Directory -Force $env:MOTE_QA_HOME | Out-Null
     # same 系列：開測試包裡附的同一顆星球（samenew 是固定種子的新星球），時間停住，看指定的同幾位居民，跟 Mac 一張一張比
     $wide = '800'; $tall = '500'
-    if ($Way -like 'same*') {
-      $env:MOTE_QA_ARRIVAL = 'samestreet'; $wide = '1000'; $tall = '620'
+    if ($Way -like 'same*' -or $Way -eq 'winparts') {
+      $env:MOTE_QA_ARRIVAL = if ($Way -eq 'winparts') { 'winparts' } else { 'samestreet' }; $wide = '1000'; $tall = '620'
       if ($Way -eq 'samenew') { $env:MOTE_QA_SEED = '7' } else { Copy-Item "$(Split-Path $exe)\planet\*" $env:MOTE_QA_HOME }
     }
     $log = "$Shots\$Way.log"
     $p = Start-Process $exe -ArgumentList '-screen-fullscreen', '0', '-screen-width', $wide, '-screen-height', $tall, '-logFile', "`"$log`"" -PassThru
+    if ($Way -eq 'winparts') {
+      # 遊戲叫出系統的選檔視窗，像玩家一樣打上路徑按 Enter
+      Wait-Until 400 '要求選檔' { Test-Path "$env:MOTE_QA_HOME\pick.txt" }
+      $shell = New-Object -ComObject WScript.Shell
+      Wait-Until 60 '選檔視窗出現' { $shell.AppActivate('匯入塵世存檔') }
+      Start-Sleep 3; $b = [Windows.Forms.SystemInformation]::VirtualScreen; $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
+      $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size); $g.Dispose(); $bmp.Save("$Shots\$Way-dialog.png"); $bmp.Dispose()
+      Set-Clipboard (Get-Content "$env:MOTE_QA_HOME\pick.txt" -Raw -Encoding utf8); $shell.AppActivate('匯入塵世存檔') | Out-Null
+      [Windows.Forms.SendKeys]::SendWait('^v'); Start-Sleep 1; [Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    }
     if (-not $p.WaitForExit(1200000)) { $p.Kill(); Write-Host '  超過 20 分鐘' }
     Select-String -Path $log -Pattern 'MOTE_(FLOW|RESIDENTS|CROWD)|Exception|Crash|Direct3D' | ForEach-Object { $_.Line.Substring(0, [Math]::Min(1000, $_.Line.Length)) } | Write-Host
     Check (Select-String -Path $log -Pattern 'MOTE_FLOW_PASS' -Quiet) '流程走完'
