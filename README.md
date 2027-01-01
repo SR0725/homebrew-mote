@@ -10,9 +10,14 @@
 - Homebrew：`brew install --cask sr0725/mote/mote`
 - 一行指令：`curl -fsSL https://mote.ray-realms.com/install.sh | bash`
 
-## Windows
+## Windows（64 位元 Windows 10、11）
 
-稍後補上。
+- 安裝檔：[Mote-0.2.0-windows-x64-setup.exe](https://github.com/SR0725/homebrew-mote/releases/download/v0.2.0/Mote-0.2.0-windows-x64-setup.exe)，不需要系統管理員
+- 免安裝：[Mote-0.2.0-windows-x64.zip](https://github.com/SR0725/homebrew-mote/releases/download/v0.2.0/Mote-0.2.0-windows-x64.zip)，解壓縮後執行 `Mote.exe`
+- Scoop：`scoop bucket add mote https://github.com/SR0725/homebrew-mote`，再執行 `scoop install mote`
+- 一行指令：`irm https://mote.ray-realms.com/install.ps1 | iex`
+
+Windows 版目前沒有程式碼簽章，第一次執行可能會跳出「Windows 已保護您的電腦」。請先確認檔案是從這一頁或官方網站下載的，再決定要不要執行。每個檔案的 SHA-256 都寫在版本說明裡。
 
 ## 不想安裝
 
@@ -20,7 +25,7 @@
 
 ## 存檔在哪裡
 
-- Mac：`~/Library/Application Support/Ray Realms/Mote`
+- Mac：`~/Library/Application Support/com.Ray-Realms.Mote`
 - Windows：`%USERPROFILE%\AppData\LocalLow\Ray Realms\Mote`
 
 更新和移除遊戲都不會動到存檔。
