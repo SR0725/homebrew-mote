@@ -28,7 +28,7 @@ play() {
     for n in $(seq 90); do [ -n "$("$shots/window" $p)" ] && break; kill -0 $p || fail '遊戲自己關掉了'; sleep 1; done
     sleep 15; read -r id x y w h < <("$shots/window" $p) || fail '沒有視窗'
     screencapture -x "$shots/$way-$round-1-menu.png"; echo "視窗 $x,$y ${w}x$h"
-    n=0
+    osascript -e "tell application id \"com.Ray-Realms.Mote\" to activate" 2>/dev/null || true; sleep 2; n=0
     while read -r fx fy; do
       # 標題列佔掉上面那一段
       cliclick "m:$(python3 -c "print(f'{int($x+$w*$fx)},{int($y+($h-620)+620*$fy)}')")" w:400 "c:$(python3 -c "print(f'{int($x+$w*$fx)},{int($y+($h-620)+620*$fy)}')")"
