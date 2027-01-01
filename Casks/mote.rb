@@ -1,6 +1,6 @@
 cask "mote" do
-  version "0.2.1"
-  sha256 "0d117d212ce061065a33486ec82c5f6d5006b41babf239480f09831e1a3d4234"
+  version "0.2.2"
+  sha256 "b56bb4855197b294340a870b78ec821e8c080ed2833d22d2027c277f14e66a44"
 
   url "https://github.com/SR0725/homebrew-mote/releases/download/v#{version}/Mote-#{version}-mac-arm64.dmg"
   name "Mote"

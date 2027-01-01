@@ -1,12 +1,12 @@
 {
-    "version": "0.2.1",
+    "version": "0.2.2",
     "description": "塵世 Mote：看一顆小星球上的人生活、建國與打仗",
     "homepage": "https://mote.ray-realms.com/",
     "license": "Proprietary",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/SR0725/homebrew-mote/releases/download/v0.2.1/Mote-0.2.1-windows-x64.zip",
-            "hash": "75e7a1802fec09e59c1afd6b739115686ceadf2119aba4d0eed2451af1d0359d",
+            "url": "https://github.com/SR0725/homebrew-mote/releases/download/v0.2.2/Mote-0.2.2-windows-x64.zip",
+            "hash": "dffff73a56d3c4e02502f3c3a9f293632ca54c072abf9569ad6308d95f42b877",
             "extract_dir": "Mote"
         }
     },

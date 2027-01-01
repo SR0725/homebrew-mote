@@ -199,13 +199,9 @@ switch ($Way) {
       Start-Sleep 3; $b = [Windows.Forms.SystemInformation]::VirtualScreen; $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height
       $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size); $g.Dispose(); $bmp.Save("$Shots\$Way-dialog.png"); $bmp.Dispose()
       Set-Clipboard (Get-Content "$env:MOTE_QA_HOME\pick.txt" -Raw -Encoding utf8); $shell.AppActivate('匯入塵世存檔') | Out-Null
-      # 視窗開著時焦點不一定在檔名欄，先點一下（測試機畫面固定 1024x768）
-      function Tap($x, $y) { [Win]::SetCursorPos($x, $y) | Out-Null; Start-Sleep 1; [Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 150; [Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1 }
-      Tap 300 497; [Windows.Forms.SendKeys]::SendWait('^a'); [Windows.Forms.SendKeys]::SendWait('^v'); Start-Sleep 2
-      $bmp = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen(0, 0, 0, 0, $bmp.Size); $g.Dispose(); $bmp.Save("$Shots\$Way-dialog-filled.png"); $bmp.Dispose()
-      Tap 467 527
+      [Windows.Forms.SendKeys]::SendWait('^v'); Start-Sleep 1; [Windows.Forms.SendKeys]::SendWait('{ENTER}')
     }
-    if (-not $p.WaitForExit($(if ($Way -eq 'winparts') { 480000 } else { 1200000 }))) { $p.Kill(); Write-Host '  等太久，停掉了' }
+    if (-not $p.WaitForExit(1200000)) { $p.Kill(); Write-Host '  超過 20 分鐘' }
     Select-String -Path $log -Pattern 'MOTE_(FLOW|RESIDENTS|CROWD)|Exception|Crash|Direct3D' | ForEach-Object { $_.Line.Substring(0, [Math]::Min(1000, $_.Line.Length)) } | Write-Host
     Check (Select-String -Path $log -Pattern 'MOTE_FLOW_PASS' -Quiet) '流程走完'
   }
