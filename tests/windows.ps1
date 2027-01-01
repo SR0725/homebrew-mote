@@ -163,15 +163,21 @@ switch ($Way) {
     Expand-Archive older\Mote-windows-test-1.zip older\game
     Play (Get-ChildItem older\game -Recurse -Filter Mote.exe)[0].FullName @('new', 'load') $layout.oldStreet
   }
-  { $_ -in 'residents', 'faces' } {
+  { $_ -in 'residents', 'faces', 'same', 'samefull', 'samenew' } {
     # 測試版自己飛到居民面前，從五個高度拍照。faces 用高畫質，走近會換成精細的臉。照片要用眼睛核對
     gh release download diag -R SR0725/homebrew-mote -p Mote-diag.zip -D tester
     Expand-Archive tester\Mote-diag.zip diag; $exe = (Get-ChildItem diag -Recurse -Filter Mote.exe)[0].FullName
-    $env:MOTE_QA_ARRIVAL = 'residents'; if ($Way -eq 'faces') { $env:MOTE_QA_TIER = '2' }; $env:MOTE_QA_HOME = "$Shots\qa"; New-Item -ItemType Directory -Force $env:MOTE_QA_HOME | Out-Null
+    $env:MOTE_QA_ARRIVAL = 'residents'; if ($Way -in 'faces', 'samefull') { $env:MOTE_QA_TIER = '2' }; $env:MOTE_QA_HOME = "$Shots\qa"; New-Item -ItemType Directory -Force $env:MOTE_QA_HOME | Out-Null
+    # same 系列：開測試包裡附的同一顆星球（samenew 是固定種子的新星球），時間停住，看指定的同幾位居民，跟 Mac 一張一張比
+    $wide = '800'; $tall = '500'
+    if ($Way -like 'same*') {
+      $env:MOTE_QA_ARRIVAL = 'samestreet'; $wide = '1000'; $tall = '620'
+      if ($Way -eq 'samenew') { $env:MOTE_QA_SEED = '7' } else { Copy-Item "$(Split-Path $exe)\planet\*" $env:MOTE_QA_HOME }
+    }
     $log = "$Shots\$Way.log"
-    $p = Start-Process $exe -ArgumentList '-screen-fullscreen', '0', '-screen-width', '800', '-screen-height', '500', '-logFile', "`"$log`"" -PassThru
+    $p = Start-Process $exe -ArgumentList '-screen-fullscreen', '0', '-screen-width', $wide, '-screen-height', $tall, '-logFile', "`"$log`"" -PassThru
     if (-not $p.WaitForExit(1200000)) { $p.Kill(); Write-Host '  超過 20 分鐘' }
-    Select-String -Path $log -Pattern 'MOTE_(FLOW|RESIDENTS|CROWD)|Exception|Crash|Direct3D' | ForEach-Object { $_.Line.Substring(0, [Math]::Min(600, $_.Line.Length)) } | Write-Host
+    Select-String -Path $log -Pattern 'MOTE_(FLOW|RESIDENTS|CROWD)|Exception|Crash|Direct3D' | ForEach-Object { $_.Line.Substring(0, [Math]::Min(1000, $_.Line.Length)) } | Write-Host
     Check (Select-String -Path $log -Pattern 'MOTE_FLOW_PASS' -Quiet) '流程走完'
   }
   'scoop' {
