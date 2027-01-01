@@ -5,7 +5,7 @@ on:
     inputs:
       tag: { description: 版本標籤, required: true }
       systems: { description: 要測的系統, default: windows mac }
-      ways: { description: Windows 要測哪幾種, default: '["setup","script","zip","scoop","older","residents"]' }
+      ways: { description: Windows 要測哪幾種, default: '["setup","script","zip","scoop","older"]' }
 permissions: { contents: write } # 讀草稿需要這個權限，流程本身不寫入
 env: { GH_TOKEN: "${{ github.token }}" }
 jobs:
