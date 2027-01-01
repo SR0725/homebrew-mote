@@ -31,7 +31,7 @@ play() {
     osascript -e "tell application id \"com.Ray-Realms.Mote\" to activate" 2>/dev/null || true; sleep 2; n=0
     while read -r fx fy; do
       # 標題列佔掉上面那一段
-      cliclick "m:$(python3 -c "print(f'{int($x+$w*$fx)},{int($y+($h-620)+620*$fy)}')")" w:400 "c:$(python3 -c "print(f'{int($x+$w*$fx)},{int($y+($h-620)+620*$fy)}')")"
+      cliclick "m:$(python3 -c "print(f'{int($x+$w*$fx)},{int($y+($h-620)+620*$fy)}')")" w:1500 "c:$(python3 -c "print(f'{int($x+$w*$fx)},{int($y+($h-620)+620*$fy)}')")"
       sleep 3; n=$((n+1)); screencapture -x "$shots/$way-$round-2-click$n.png"
     done < <(python3 -c "import json;[print(*c) for c in json.load(open('$here/clicks.json'))['$round']]")
     for n in $(seq 120); do [ -n "$(engine)" ] && break; sleep 1; done; [ -n "$(engine)" ] || fail '模擬程序沒有起來'; pass '模擬程序活著'

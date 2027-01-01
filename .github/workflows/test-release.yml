@@ -12,7 +12,7 @@ jobs:
     if: contains(inputs.systems, 'windows')
     runs-on: windows-2025
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { way: [setup, script, zip, scoop] } }
+    strategy: { fail-fast: false, matrix: { way: [setup, script, zip, scoop, older] } }
     defaults: { run: { shell: pwsh } }
     steps:
       - uses: actions/checkout@v4

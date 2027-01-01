@@ -1,5 +1,5 @@
 # 在乾淨的 Windows 上真的裝一次、玩一次、拆一次。由 GitHub Actions 呼叫。
-# pwsh tests/windows.ps1 setup|script|zip|scoop <檔案夾> <截圖夾>
+# pwsh tests/windows.ps1 setup|script|zip|scoop|older <檔案夾> <截圖夾>
 param([string]$Way, [string]$Files, [string]$Shots)
 $ErrorActionPreference = 'Stop'
 $Files = (Resolve-Path $Files).Path; New-Item -ItemType Directory -Force $Shots | Out-Null; $Shots = (Resolve-Path $Shots).Path
@@ -53,10 +53,10 @@ function Wait-Until($seconds, $what, $test) {
 }
 function Stop-Game($p) { $p.CloseMainWindow() | Out-Null; if (-not $p.WaitForExit(40000)) { $p.Kill(); throw '沒通過：關閉視窗後 40 秒還沒離開' } ; Check $true '關閉視窗後正常離開' }
 $layout = Get-Content (Join-Path $PSScriptRoot 'clicks.json') -Raw | ConvertFrom-Json
-function Play($exe) {
+function Play($exe, $rounds = @('new', 'load')) {
   Write-Host "`n啟動 $exe"
   $folder = Split-Path $exe
-  foreach ($round in 'new', 'load') {
+  foreach ($round in $rounds) {
     $log = "$Shots\$Way-$round.log"
     $before = Worlds
     $p = Start-Process $exe -ArgumentList '-screen-fullscreen', '0', '-screen-width', '1000', '-screen-height', '620', '-logFile', "`"$log`"" -PassThru
@@ -133,6 +133,14 @@ switch ($Way) {
     # 中文與空白路徑最容易出事，故意解到這裡
     $to = "$env:USERPROFILE\Downloads\我的 遊戲"; Expand-Archive "$Files\$zip" $to
     Play "$to\Mote\Mote.exe"; Remove-Item $to -Recurse -Force; Check (-not (Test-Path $to)) '整個資料夾可以直接刪掉'
+  }
+  'older' {
+    # 先用測試版開一顆星球，再換成這一版讀它
+    gh release download windows-test-1 -R SR0725/homebrew-mote -D older
+    Expand-Archive older\Mote-windows-test-1.zip older\game; $old = (Get-ChildItem older\game -Recurse -Filter Mote.exe)[0].FullName
+    Play $old @('new'); $worlds = (Worlds).Name; $pop = (Worlds).Length
+    Expand-Archive "$Files\$zip" newer; Play (Resolve-Path newer\Mote\Mote.exe).Path @('load')
+    Check (-not (Compare-Object $worlds (Worlds).Name)) '新版讀的是同一顆星球，沒有另開新的'
   }
   'scoop' {
     Invoke-RestMethod https://get.scoop.sh -OutFile "$env:TEMP\scoop.ps1"; & "$env:TEMP\scoop.ps1" -RunAsAdmin
