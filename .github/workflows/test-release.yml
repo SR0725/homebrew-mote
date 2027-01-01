@@ -1,0 +1,37 @@
+# 用乾淨的 Windows 與 Mac 測試還沒公開的版本：安裝、開遊戲、開新世界、存檔、讀檔、移除。
+name: Test release
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: 版本標籤, required: true }
+permissions: { contents: write } # 讀草稿需要這個權限，流程本身不寫入
+env: { GH_TOKEN: "${{ github.token }}" }
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { way: [setup, script, zip, scoop] } }
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh release download "${{ inputs.tag }}" -D files
+      - run: |
+          Start-Process node -ArgumentList 'tests/serve.mjs','files','8123' -WindowStyle Hidden
+          foreach ($i in 1..30) { try { irm http://127.0.0.1:8123/release.json | Out-Null; break } catch { Start-Sleep 1 } }
+          ./tests/windows.ps1 ${{ matrix.way }} files shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "windows-${{ matrix.way }}", path: shots, retention-days: 7 }
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { way: [dmg, script, brew] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: gh release download "${{ inputs.tag }}" -D files && brew install -q cliclick
+      - run: |
+          node tests/serve.mjs files 8123 & sleep 3
+          bash tests/mac.sh ${{ matrix.way }} files shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "mac-${{ matrix.way }}", path: shots, retention-days: 7 }
