@@ -24,14 +24,14 @@ play() {
   local round p log id x y w h n before stamp
   for round in new load; do
     log="$shots/$way-$round.log"; before=$(count)
-    "$app/Contents/MacOS/Mote" -screen-fullscreen 0 -screen-width 1000 -screen-height 680 -logFile "$log" >/dev/null 2>&1 & p=$!
+    "$app/Contents/MacOS/Mote" -screen-fullscreen 0 -screen-width 1000 -screen-height 620 -logFile "$log" >/dev/null 2>&1 & p=$!
     for n in $(seq 90); do [ -n "$("$shots/window" $p)" ] && break; kill -0 $p || fail '遊戲自己關掉了'; sleep 1; done
     sleep 15; read -r id x y w h < <("$shots/window" $p) || fail '沒有視窗'
     screencapture -x "$shots/$way-$round-1-menu.png"; echo "視窗 $x,$y ${w}x$h"
     n=0
     while read -r fx fy; do
       # 標題列佔掉上面那一段
-      cliclick "m:$(python3 -c "print(f'{int($x+$w*$fx)},{int($y+($h-680)+680*$fy)}')")" w:400 "c:$(python3 -c "print(f'{int($x+$w*$fx)},{int($y+($h-680)+680*$fy)}')")"
+      cliclick "m:$(python3 -c "print(f'{int($x+$w*$fx)},{int($y+($h-620)+620*$fy)}')")" w:400 "c:$(python3 -c "print(f'{int($x+$w*$fx)},{int($y+($h-620)+620*$fy)}')")"
       sleep 3; n=$((n+1)); screencapture -x "$shots/$way-$round-2-click$n.png"
     done < <(python3 -c "import json;[print(*c) for c in json.load(open('$here/clicks.json'))['$round']]")
     for n in $(seq 120); do [ -n "$(engine)" ] && break; sleep 1; done; [ -n "$(engine)" ] || fail '模擬程序沒有起來'; pass '模擬程序活著'
@@ -69,7 +69,7 @@ script)
   curl -fsSL $web/install.sh | MOTE_FEED=$web/release.json MOTE_NO_OPEN=1 bash; signed
   plutil -replace CFBundleShortVersionString -string 0.1.0 "$app/Contents/Info.plist"
   curl -fsSL $web/install.sh | MOTE_FEED=$web/release.json MOTE_NO_OPEN=1 bash; signed; pass '舊版升級'
-  "$app/Contents/MacOS/Mote" -logFile /dev/null & p=$!; sleep 5
+  "$app/Contents/MacOS/Mote" -logFile "$shots/script-open.log" >/dev/null & p=$!; sleep 5
   if curl -fsSL $web/install.sh | MOTE_FEED=$web/release.json MOTE_NO_OPEN=1 bash; then fail '遊戲開著還是動手'; fi; kill -0 $p; kill $p; wait $p || true; pass '遊戲開著時不動手'
   [ -z "$(ls -d /Applications/.Mote* "${TMPDIR:-/tmp}"/mote.* 2>/dev/null)" ] || fail '留下暫存檔'; pass '沒有殘留'
   play;;

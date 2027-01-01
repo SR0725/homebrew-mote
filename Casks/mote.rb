@@ -1,6 +1,6 @@
 cask "mote" do
   version "0.2.0"
-  sha256 "23dfea8c82c14eacd621b2a03ec37d7f00d966f9db2c5797c8a2bbe4848daf5d"
+  sha256 "c4c8246aeab316b55769c699fbd88b91332f63deeb6b8a7ab20225f3655e157c"
 
   url "https://github.com/SR0725/homebrew-mote/releases/download/v#{version}/Mote-#{version}-mac-arm64.dmg"
   name "Mote"
@@ -16,7 +16,7 @@ cask "mote" do
   end
 
   depends_on arch: :arm64
-  depends_on macos: ">= :ventura"
+  depends_on macos: :ventura
 
   app "Mote.app"
 

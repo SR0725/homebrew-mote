@@ -59,10 +59,10 @@ function Play($exe) {
   foreach ($round in 'new', 'load') {
     $log = "$Shots\$Way-$round.log"
     $before = Worlds
-    $p = Start-Process $exe -ArgumentList '-screen-fullscreen', '0', '-screen-width', '1000', '-screen-height', '680', '-logFile', "`"$log`"" -PassThru
+    $p = Start-Process $exe -ArgumentList '-screen-fullscreen', '0', '-screen-width', '1000', '-screen-height', '620', '-logFile', "`"$log`"" -PassThru
     try {
       Wait-Until 120 '遊戲視窗出現' { $p.Refresh(); if ($p.HasExited) { throw "遊戲自己關掉了，代碼 $($p.ExitCode)" }; $p.MainWindowHandle -ne 0 }
-      [Win]::MoveWindow($p.MainWindowHandle, 0, 0, 1016, 719, $true) | Out-Null
+      [Win]::MoveWindow($p.MainWindowHandle, 0, 0, 1016, 659, $true) | Out-Null
       Start-Sleep 15; Shoot $p "$round-1-menu"
       $n = 0
       foreach ($c in $layout.$round) { Press $p $c[0] $c[1]; Start-Sleep 2; $n++; Shoot $p "$round-2-click$n" }
