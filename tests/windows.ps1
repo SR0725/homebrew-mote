@@ -163,11 +163,11 @@ switch ($Way) {
     Expand-Archive older\Mote-windows-test-1.zip older\game
     Play (Get-ChildItem older\game -Recurse -Filter Mote.exe)[0].FullName @('new', 'load') $layout.oldStreet
   }
-  'residents' {
-    # 測試版自己飛到居民面前，從四個高度拍照。照片要用眼睛核對
+  { $_ -in 'residents', 'faces' } {
+    # 測試版自己飛到居民面前，從五個高度拍照。faces 用高畫質，走近會換成精細的臉。照片要用眼睛核對
     gh release download diag -R SR0725/homebrew-mote -p Mote-diag.zip -D tester
     Expand-Archive tester\Mote-diag.zip diag; $exe = (Get-ChildItem diag -Recurse -Filter Mote.exe)[0].FullName
-    $env:MOTE_QA_ARRIVAL = 'residents'; $env:MOTE_QA_HOME = "$Shots\qa"; New-Item -ItemType Directory -Force $env:MOTE_QA_HOME | Out-Null
+    $env:MOTE_QA_ARRIVAL = 'residents'; if ($Way -eq 'faces') { $env:MOTE_QA_TIER = '2' }; $env:MOTE_QA_HOME = "$Shots\qa"; New-Item -ItemType Directory -Force $env:MOTE_QA_HOME | Out-Null
     $log = "$Shots\$Way.log"
     $p = Start-Process $exe -ArgumentList '-screen-fullscreen', '0', '-screen-width', '800', '-screen-height', '500', '-logFile', "`"$log`"" -PassThru
     if (-not $p.WaitForExit(1200000)) { $p.Kill(); Write-Host '  超過 20 分鐘' }
