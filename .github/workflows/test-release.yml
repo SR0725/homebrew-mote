@@ -5,14 +5,14 @@ on:
     inputs:
       tag: { description: 版本標籤, required: true }
       systems: { description: 要測的系統, default: windows mac }
-      ways: { description: Windows 要測哪幾種, default: '["setup","script","zip","scoop","older"]' }
+      ways: { description: Windows 要測哪幾種, default: '["setup","script","zip","scoop","older","residents"]' }
 permissions: { contents: write } # 讀草稿需要這個權限，流程本身不寫入
 env: { GH_TOKEN: "${{ github.token }}" }
 jobs:
   windows:
     if: contains(inputs.systems, 'windows')
     runs-on: windows-2025
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy: { fail-fast: false, matrix: { way: "${{ fromJSON(inputs.ways) }}" } }
     defaults: { run: { shell: pwsh } }
     steps:
@@ -28,7 +28,7 @@ jobs:
   mac:
     if: contains(inputs.systems, 'mac')
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy: { fail-fast: false, matrix: { way: [dmg, script, brew] } }
     steps:
       - uses: actions/checkout@v4

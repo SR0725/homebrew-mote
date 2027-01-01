@@ -52,10 +52,11 @@ function Hold($p, [byte]$key, $ms) {
 }
 # 讀檔後鏡頭會跟著上次那個居民，拍中景和近景；舊版要先點「看別人」「去找他」。人看不看得到要用眼睛核對，程序活著不算數
 function Street($p, $round, $clicks) {
-  $n = 0; foreach ($c in $clicks) { Press $p $c[0] $c[1]; Start-Sleep 12; $n++; Shoot $p "$round-4-street-click$n" }
+  Start-Sleep 60 # 沒有顯示卡的機器一格要好幾百毫秒，鏡頭飛得慢
+  $n = 0; foreach ($c in $clicks) { Press $p $c[0] $c[1]; Start-Sleep 30; $n++; Shoot $p "$round-4-street-click$n" }
   Shoot $p "$round-4-street-middle"
-  Hold $p 0xBB 1500; Start-Sleep 8; Shoot $p "$round-5-street-near"
-  Hold $p 0xBB 1500; Start-Sleep 8; Shoot $p "$round-6-street-nearer"
+  Hold $p 0xBB 1500; Start-Sleep 20; Shoot $p "$round-5-street-near"
+  Hold $p 0xBB 1500; Start-Sleep 20; Shoot $p "$round-6-street-nearer"
 }
 function Engine($folder) { Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($folder, 'OrdinalIgnoreCase') } }
 function Worlds { @(Get-ChildItem $saves -Filter 'planet.mote.gz.*' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^planet\.mote\.gz\.[0-9a-f]{32}$' -and $_.Length -gt 1000 }) }
@@ -66,7 +67,7 @@ function Wait-Until($seconds, $what, $test) {
 }
 function Stop-Game($p) { $p.CloseMainWindow() | Out-Null; if (-not $p.WaitForExit(40000)) { $p.Kill(); throw '沒通過：關閉視窗後 40 秒還沒離開' } ; Check $true '關閉視窗後正常離開' }
 $layout = Get-Content (Join-Path $PSScriptRoot 'clicks.json') -Raw | ConvertFrom-Json
-function Play($exe, $rounds = @('new', 'load'), $street = @(), $extra = @(), $tag = '') {
+function Play($exe, $rounds = @('new', 'load'), $street = $layout.street, $extra = @(), $tag = '') {
   Write-Host "`n啟動 $exe"
   $folder = Split-Path $exe
   foreach ($round in $rounds) {
@@ -92,7 +93,7 @@ function Play($exe, $rounds = @('new', 'load'), $street = @(), $extra = @(), $ta
     $text = Get-Content $log -Raw
     $errors = [regex]::Matches($text, '(?m)^.*(Exception:|Shader error|Failed to load|無法啟動).*$') | ForEach-Object Value | Select-Object -Unique -First 10
     if ($errors) { Write-Host ($errors -join "`n"); throw '沒通過：遊戲紀錄裡有錯誤' }
-    Check $true '遊戲紀錄沒有錯誤'
+    Check $true '遊戲紀錄沒有錯誤'; Check ($text -match 'Direct3D 11') '用的是 Direct3D 11'
   }
 }
 function Setup($name, $arguments) { $r = Start-Process "$Files\$name" -ArgumentList $arguments -PassThru -Wait; $r.ExitCode }
@@ -164,22 +165,14 @@ switch ($Way) {
   }
   'residents' {
     # 測試版自己飛到居民面前，從四個高度拍照。照片要用眼睛核對
-    Expand-Archive "$Files\Mote-diag.zip" diag; $exe = (Get-ChildItem diag -Recurse -Filter Mote.exe)[0].FullName
+    gh release download diag -R SR0725/homebrew-mote -p Mote-diag.zip -D tester
+    Expand-Archive tester\Mote-diag.zip diag; $exe = (Get-ChildItem diag -Recurse -Filter Mote.exe)[0].FullName
     $env:MOTE_QA_ARRIVAL = 'residents'; $env:MOTE_QA_HOME = "$Shots\qa"; New-Item -ItemType Directory -Force $env:MOTE_QA_HOME | Out-Null
     $log = "$Shots\$Way.log"
     $p = Start-Process $exe -ArgumentList '-screen-fullscreen', '0', '-screen-width', '800', '-screen-height', '500', '-logFile', "`"$log`"" -PassThru
     if (-not $p.WaitForExit(1200000)) { $p.Kill(); Write-Host '  超過 20 分鐘' }
     Select-String -Path $log -Pattern 'MOTE_(FLOW|RESIDENTS|CROWD)|Exception|Crash|Direct3D' | ForEach-Object { $_.Line.Substring(0, [Math]::Min(600, $_.Line.Length)) } | Write-Host
     Check (Select-String -Path $log -Pattern 'MOTE_FLOW_PASS' -Quiet) '流程走完'
-  }
-  'probe' {
-    # 診斷版：同一顆星球分別用兩種傳整數的方法、兩種繪圖介面看一次
-    Expand-Archive "$Files\Mote-diag.zip" diag; $exe = (Get-ChildItem diag -Recurse -Filter Mote.exe)[0].FullName
-    Play $exe @('new') @() @('-crowd-probe')
-    Copy-Item $saves "$Shots\saves" -Recurse
-    foreach ($one in @(@('-float', '-crowd-probe'), @('-integer', '-crowd-probe', '-crowd-integer'), @('-clean', '-crowd-integer'), @('-dx12', '-crowd-probe', '-crowd-integer', '-force-d3d12'))) {
-      try { Play $exe @('load') @() $one[1..9] $one[0] } catch { Write-Host "  失敗  $($one[0]) $_" }
-    }
   }
   'scoop' {
     Invoke-RestMethod https://get.scoop.sh -OutFile "$env:TEMP\scoop.ps1"; & "$env:TEMP\scoop.ps1" -RunAsAdmin
