@@ -52,9 +52,9 @@ function Hold($p, [byte]$key, $ms) {
 }
 # 跟著一個居民，拍中景和近景。人看不看得到要用眼睛核對，程序活著不算數
 function Street($p, $round, $clicks) {
-  foreach ($c in $clicks) { Press $p $c[0] $c[1]; Start-Sleep 12 }
+  $n = 0; foreach ($c in $clicks) { Press $p $c[0] $c[1]; Start-Sleep 12; $n++; Shoot $p "$round-4-street-click$n" }
   Shoot $p "$round-4-street-middle"
-  Hold $p 0x46 80; Start-Sleep 4
+  if (-not $clicks) { Hold $p 0x46 80; Start-Sleep 4 } # F：跟著選到的人
   Hold $p 0xBB 1500; Start-Sleep 8; Shoot $p "$round-5-street-near"
   Hold $p 0xBB 1500; Start-Sleep 8; Shoot $p "$round-6-street-nearer"
 }
